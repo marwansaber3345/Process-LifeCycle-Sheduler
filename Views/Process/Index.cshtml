@@ -1,0 +1,247 @@
+﻿@model List<OS_Project.Models.ProcessItem>
+@{
+    ViewData["Title"] = "Process LifeCycle & Task Manager";
+}
+
+<style>
+    body {
+        background-color: #f4f6f9;
+        color: #1e293b;
+    }
+
+    @@keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-in {
+        animation: fadeUp 0.4s ease forwards;
+    }
+
+    .clean-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 20px rgba(15, 23, 42, 0.07);
+    }
+
+    .btn-action {
+        border-radius: 8px;
+        font-weight: 500;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+        .btn-action:active {
+            transform: scale(0.94);
+        }
+
+    .btn-kill {
+        background-color: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+    }
+
+        .btn-kill:hover {
+            background-color: #dc2626;
+            color: #ffffff;
+            border-color: #dc2626;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(220, 38, 38, 0.25);
+        }
+
+    .btn-run {
+        background-color: #ecfdf5;
+        color: #059669;
+        border: 1px solid #a7f3d0;
+    }
+
+        .btn-run:hover {
+            background-color: #059669;
+            color: #ffffff;
+            border-color: #059669;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);
+        }
+
+    .btn-done {
+        background-color: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+    }
+
+        .btn-done:hover {
+            background-color: #1e293b;
+            color: #ffffff;
+            border-color: #1e293b;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(30, 41, 59, 0.2);
+        }
+
+    .form-control {
+        border-radius: 8px;
+        border-color: #cbd5e1;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        .form-control:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+    .table-clean tbody tr {
+        transition: background-color 0.18s ease, transform 0.18s ease;
+    }
+
+        .table-clean tbody tr:hover {
+            background-color: #f8fafc !important;
+        }
+</style>
+
+<div class="container py-4 animate-in">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-0 fw-bold" style="color: #0f172a;">Process Manager</h3>
+            <small class="text-muted">Manage processes lifecycle & CPU queue</small>
+        </div>
+        <div class="btn-group btn-group-sm shadow-sm rounded-3 overflow-hidden">
+            <a asp-action="Index" class="btn btn-dark px-3 py-2">Processes</a>
+            <a asp-action="Schedule" class="btn btn-light bg-white text-dark border-start px-3 py-2">Scheduler</a>
+        </div>
+    </div>
+
+    @if (TempData["Msg"] != null)
+    {
+        <div class="alert alert-primary bg-primary bg-opacity-10 border-0 text-primary fw-medium py-2 rounded-3 shadow-sm animate-in">
+            @TempData["Msg"]
+        </div>
+    }
+
+    <!-- Stats Cards (بدون إيموجيز) -->
+    <div class="row g-3 mb-4 text-center">
+        <div class="col-md-4">
+            <div class="clean-card stat-card py-3 border-top border-primary border-3">
+                <small class="text-muted text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Ready</small>
+                <h3 class="mb-0 mt-1 fw-bold text-primary">@ViewBag.ReadyCount</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="clean-card stat-card py-3 border-top border-success border-3">
+                <small class="text-muted text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Running</small>
+                <h3 class="mb-0 mt-1 fw-bold text-success">@ViewBag.RunningCount</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="clean-card stat-card py-3 border-top border-secondary border-3">
+                <small class="text-muted text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Done</small>
+                <h3 class="mb-0 mt-1 fw-bold text-secondary">@ViewBag.DoneCount</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Process Form -->
+    <form asp-action="Add" method="post" class="clean-card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-medium mb-1">Process Name</label>
+                <input name="name" class="form-control form-control-sm" placeholder="e.g. code.exe" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted fw-medium mb-1">Arrival</label>
+                <input name="arrivalTime" type="number" min="0" value="0" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted fw-medium mb-1">Burst</label>
+                <input name="burstTime" type="number" min="1" value="3" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted fw-medium mb-1">Memory (MB)</label>
+                <input name="memoryMB" type="number" min="1" value="60" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100 btn-action py-1">Add Process</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Table -->
+    <div class="clean-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-clean align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase">
+                    <tr>
+                        <th class="ps-3 py-3">PID</th>
+                        <th>Name</th>
+                        <th>State</th>
+                        <th>Memory</th>
+                        <th>Arrival</th>
+                        <th>Burst</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model)
+                    {
+                        string badge = p.State switch
+                        {
+                            "Ready" => "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25",
+                            "Running" => "bg-success bg-opacity-10 text-success border border-success border-opacity-25",
+                            _ => "bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25"
+                        };
+
+                        <tr>
+                            <td class="ps-3 text-muted fw-semibold">#@p.Id</td>
+                            <td class="fw-semibold text-dark">@p.Name</td>
+                            <td><span class="badge rounded-pill px-3 py-1 @badge">@p.State</span></td>
+                            <td>@p.MemoryMB <small class="text-muted">MB</small></td>
+                            <td>@p.ArrivalTime</td>
+                            <td>@p.BurstTime</td>
+                            <td class="text-end pe-3">
+                                @if (p.State == "Ready")
+                                {
+                                    <form asp-action="Run" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <button class="btn btn-sm btn-action btn-run px-3 me-1">Run</button>
+                                    </form>
+                                }
+                                else if (p.State == "Running")
+                                {
+                                    <form asp-action="Done" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <button class="btn btn-sm btn-action btn-done px-3 me-1">&#10003; Done</button>
+                                    </form>
+                                }
+
+                                <form asp-action="Kill" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button class="btn btn-sm btn-action btn-kill px-3">&times; Kill</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end mt-2">
+        <form asp-action="Reset" method="post">
+            <button class="btn btn-sm btn-link text-muted text-decoration-none">
+                &#8635; Reset Default Data
+            </button>
+        </form>
+    </div>
+</div>

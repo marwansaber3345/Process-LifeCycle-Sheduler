@@ -1,0 +1,220 @@
+﻿@using System.Globalization
+@model List<OS_Project.Models.FcfsRow>
+@{
+    ViewData["Title"] = "CPU Scheduler";
+    int totalTime = (int)ViewBag.TotalTime;
+    string[] barColors = { "bar-blue", "bar-emerald", "bar-indigo", "bar-amber", "bar-slate" };
+}
+
+<style>
+    body {
+        background-color: #f4f6f9;
+        color: #1e293b;
+    }
+
+    @@keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-in {
+        animation: fadeUp 0.4s ease forwards;
+    }
+
+    .clean-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .gantt-wrap {
+        border-radius: 10px;
+        overflow: hidden;
+        min-height: 62px;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+    }
+
+    .gantt-block {
+        transition: transform 0.2s ease, filter 0.2s ease;
+        cursor: default;
+    }
+
+        .gantt-block:hover {
+            filter: brightness(1.08);
+            transform: scaleY(1.05);
+            z-index: 2;
+        }
+
+    .bar-blue {
+        background-color: #3b82f6;
+        color: #fff;
+    }
+
+    .bar-emerald {
+        background-color: #10b981;
+        color: #fff;
+    }
+
+    .bar-indigo {
+        background-color: #6366f1;
+        color: #fff;
+    }
+
+    .bar-amber {
+        background-color: #f59e0b;
+        color: #fff;
+    }
+
+    .bar-slate {
+        background-color: #64748b;
+        color: #fff;
+    }
+
+    /* لو العملية Done تفضل بنفس مكانها بلون هادي/مبهت شوية */
+    .bar-done {
+        background-color: #94a3b8;
+        color: #fff;
+        opacity: 0.72;
+    }
+
+    .summary-card {
+        transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+        .summary-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.07);
+        }
+
+    .table-clean tbody tr {
+        transition: background-color 0.18s ease;
+    }
+
+        .table-clean tbody tr:hover {
+            background-color: #f8fafc !important;
+        }
+</style>
+
+<div class="container py-4 animate-in">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-0 fw-bold" style="color: #0f172a;">CPU Scheduling</h3>
+            <small class="text-muted">SJF execution timeline & performance metrics</small>
+        </div>
+        <div class="btn-group btn-group-sm shadow-sm rounded-3 overflow-hidden">
+            <a asp-action="Index" class="btn btn-light bg-white text-dark border-end px-3 py-2">Processes</a>
+            <a asp-action="Schedule" class="btn btn-dark px-3 py-2">Scheduler</a>
+        </div>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-warning border-0 shadow-sm rounded-3">
+            No active processes to schedule. Add processes or reset default data.
+        </div>
+    }
+    else
+    {
+        <!-- Gantt Chart -->
+        <div class="clean-card p-3 mb-4">
+            <h6 class="mb-3 fw-semibold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Gantt Chart</h6>
+            <div class="d-flex gantt-wrap">
+                @{
+                    int prevEnd = 0;
+                    for (int i = 0; i < Model.Count; i++)
+                    {
+                        var r = Model[i];
+                        if (r.StartTime > prevEnd)
+                        {
+                            double idlePct = (r.StartTime - prevEnd) * 100.0 / totalTime;
+                            <div class="bg-light text-muted border-end d-flex flex-column justify-content-center align-items-center small gantt-block"
+                                 style="width:@idlePct.ToString("0.##", CultureInfo.InvariantCulture)%">
+                                <span class="fw-medium">Idle</span>
+                                <span style="font-size:11px;">@prevEnd-@r.StartTime</span>
+                            </div>
+                        }
+
+                        double pct = r.BurstTime * 100.0 / totalTime;
+                        string color = r.State == "Done" ? "bar-done" : barColors[i % barColors.Length];
+                        <div class="@color border-end border-white border-opacity-25 d-flex flex-column justify-content-center align-items-center small gantt-block"
+                             style="width:@pct.ToString("0.##", CultureInfo.InvariantCulture)%">
+                            <span class="fw-semibold">@r.Name</span>
+                            <span style="font-size:11px; opacity: 0.9;">@r.StartTime-@r.FinishTime</span>
+                        </div>
+
+                        prevEnd = r.FinishTime;
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="clean-card overflow-hidden mb-3">
+            <div class="table-responsive">
+                <table class="table table-clean align-middle mb-0">
+                    <thead class="table-light text-muted small text-uppercase">
+                        <tr>
+                            <th class="ps-3 py-3">PID</th>
+                            <th>Process</th>
+                            <th>State</th>
+                            <th>Arrival</th>
+                            <th>Burst</th>
+                            <th>Start</th>
+                            <th>Finish</th>
+                            <th>Waiting</th>
+                            <th class="pe-3">Turnaround</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model)
+                        {
+                            string badge = r.State switch
+                            {
+                                "Ready" => "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25",
+                                "Running" => "bg-success bg-opacity-10 text-success border border-success border-opacity-25",
+                                _ => "bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25"
+                            };
+                            <tr>
+                                <td class="ps-3 text-muted fw-semibold">#@r.Id</td>
+                                <td class="fw-semibold text-dark">@r.Name</td>
+                                <td><span class="badge rounded-pill px-2 py-1 @badge">@r.State</span></td>
+                                <td>@r.ArrivalTime</td>
+                                <td>@r.BurstTime</td>
+                                <td>@r.StartTime</td>
+                                <td>@r.FinishTime</td>
+                                <td class="fw-semibold text-primary">@r.WaitingTime</td>
+                                <td class="pe-3 fw-semibold text-success">@r.TurnaroundTime</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row g-3 mt-1">
+            <div class="col-md-6">
+                <div class="clean-card summary-card p-3 d-flex justify-content-between align-items-center border-start border-primary border-4">
+                    <strong class="text-muted">Average Waiting Time</strong>
+                    <span class="fs-4 fw-bold text-primary">@(((double)ViewBag.AvgWT).ToString("0.00"))</span>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="clean-card summary-card p-3 d-flex justify-content-between align-items-center border-start border-success border-4">
+                    <strong class="text-muted">Average Turnaround Time</strong>
+                    <span class="fs-4 fw-bold text-success">@(((double)ViewBag.AvgTAT).ToString("0.00"))</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
